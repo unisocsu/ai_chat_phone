@@ -38,7 +38,6 @@ def clean(text):
     return text.strip()[:700]
 
 
-@flow.get("")
 async def chat(call: Call):
     history = []
     call.play_message([("text", "שלום. אפשר לשאול כל שאלה. לסיום אמור: סיום")])
@@ -61,9 +60,17 @@ async def chat(call: Call):
     call.hangup()
 
 
+# רישום אותו handler לכמה וריאציות של שם השלוחה, כדי שיעבוד בכל שלוחה בימות
+for _path in ("", "1", "/1", "/", "ai"):
+    flow.get(_path)(chat)
+
+
 @app.route("/ai", methods=["GET", "POST"])
 def yemot_entry():
-    resp = flow.handle_request(request.values.to_dict())
+    params = request.values.to_dict()
+    print("YEMOT PARAMS:", {k: params.get(k) for k in ("ApiCallId", "ApiExtension", "ApiEnterID", "ApiPhone")})
+    resp = flow.handle_request(params)
+    print("YEMOT RESPONSE:", resp)
     return Response(resp, mimetype="text/plain; charset=utf-8")
 
 
