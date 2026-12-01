@@ -61,7 +61,7 @@ async def chat(call: Call):
 
 
 # רישום אותו handler לכמה וריאציות של שם השלוחה, כדי שיעבוד בכל שלוחה בימות
-for _path in ("", "1", "/1", "/", "ai"):
+for _path in ["", "/", "ai"] + [str(i) for i in range(10)] + ["/" + str(i) for i in range(10)]:
     flow.get(_path)(chat)
 
 
