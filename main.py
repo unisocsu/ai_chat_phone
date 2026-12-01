@@ -40,10 +40,12 @@ def clean(text):
 
 async def chat(call: Call):
     history = []
-    call.play_message([("text", "שלום. אפשר לשאול כל שאלה. לסיום אמור: סיום")])
+    # כל הודעה מושמעת כחלק מפקודת ההקלטה (ימות מקבלת פקודה אחת בכל תשובה)
+    say = "שלום. אפשר לשאול כל שאלה. לסיום אמור: סיום."
     while True:
         q = await call.read(
-            [("text", "אני מקשיב")], mode="stt", val_name="q", lang="he-IL"
+            [("text", say), ("text", "אני מקשיב")],
+            mode="stt", val_name="q", lang="he-IL",
         )
         if not q or "סיום" in q:
             break
@@ -55,7 +57,7 @@ async def chat(call: Call):
             print("AI error:", e)
             a = "הייתה תקלה, נסה שוב"
         history.append({"role": "assistant", "content": a})
-        call.play_message([("text", a)])
+        say = a
     call.play_message([("text", "להתראות")])
     call.hangup()
 
