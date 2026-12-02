@@ -119,13 +119,13 @@ async def chat(call: Call):
             print("WHISPER TRANSCRIPT:", q)
         except Exception as e:
             print("Transcription error:", repr(e))
-            state["next_prompt"] = "לא הצלחתי להבין את ההקלטה. אנא נסה שוב."
+            say = "לא הצלחתי להבין את ההקלטה. אנא נסה שוב."
+            state["next_prompt"] = say
             continue
 
         if not q or "סיום" in q:
             CALL_STATE.pop(call.call_id, None)
-            call.play_message([("text", "להתראות")])
-            call.hangup()
+            call.goto("hangup")
 
         history.append({"role": "user", "content": q})
         del history[:-12]
