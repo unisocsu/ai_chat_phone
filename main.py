@@ -23,6 +23,26 @@ SYSTEM = (
 )
 
 
+def log_http_error(service, error):
+    """Print the HTTP response details without exposing request credentials."""
+    response = getattr(error, "response", None)
+    if response is None:
+        print(f"{service} request error:", repr(error))
+        return
+
+    try:
+        body = response.json()
+    except ValueError:
+        body = response.text
+
+    print(
+        f"{service} HTTP ERROR: status={response.status_code}; "
+        f"cf-ray={response.headers.get('CF-Ray')}; "
+        f"retry-after={response.headers.get('Retry-After')}"
+    )
+    print(f"{service} ERROR BODY:", str(body)[:5000])
+
+
 def ask_ai(history):
     r = requests.post(
         f"{CF_API_BASE}/{MODEL}",
@@ -33,7 +53,11 @@ def ask_ai(history):
         },
         timeout=45,
     )
-    r.raise_for_status()
+    try:
+        r.raise_for_status()
+    except requests.HTTPError as e:
+        log_http_error("Cloudflare chat", e)
+        raise
     data = r.json()
     return data["result"]["response"]
 
@@ -74,7 +98,11 @@ def transcribe_hebrew_audio(audio_bytes):
         },
         timeout=120,
     )
-    r.raise_for_status()
+    try:
+        r.raise_for_status()
+    except requests.HTTPError as e:
+        log_http_error("Cloudflare Whisper", e)
+        raise
     data = r.json()
     result = data.get("result") or {}
     transcript = result.get("text", "").strip()
