@@ -46,7 +46,6 @@ def download_yemot_recording(recording_path):
     if not path:
         raise ValueError("Yemot did not return a recording path")
 
-    # Yemot's DownloadFile API expects a storage namespace prefix.
     if not path.startswith("ivr2:"):
         path = "ivr2:" + (path if path.startswith("/") else "/" + path)
 
@@ -85,21 +84,25 @@ def transcribe_hebrew_audio(audio_bytes):
 
 def clean(text):
     # ניקוי מרקדאון לצורך הקראה
-    text = re.sub(r"[*#_`>\-]+", " ", text)
+    text = re.sub(r"[*#_\x60>\\-]+", " ", text)
     return text.strip()[:700]
 
 
 async def chat(call: Call):
     history = []
+    turn = 0
     say = "שלום. אפשר לשאול כל שאלה. לסיום אמור: סיום."
     while True:
-        # Yemot records the caller's voice and returns its file path.
+        # A unique val_name is required for every recording because yemot-flow
+        # returns an already received value when the same name is reused.
+        recording_name = f"recording_{turn}"
         recording = await call.read(
             [("text", say), ("text", "לאחר הצליל, דבר בבקשה. לסיום אמור סיום.")],
             mode="record",
-            val_name="recording",
+            val_name=recording_name,
             max_length=60,
         )
+        turn += 1
 
         try:
             audio = download_yemot_recording(recording)
