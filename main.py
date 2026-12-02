@@ -7,6 +7,7 @@ from yemot_flow import Flow, Call
 
 app = Flask(__name__)
 flow = Flow(print_log=True, timeout=300000)
+CALL_STATE = {}
 
 ACCOUNT = os.environ["CF_ACCOUNT_ID"]
 TOKEN = os.environ["CF_API_TOKEN"]
@@ -89,20 +90,28 @@ def clean(text):
 
 
 async def chat(call: Call):
-    history = []
-    turn = 0
-    say = "שלום. אפשר לשאול כל שאלה. לסיום אמור: סיום."
+    # yemot-flow reruns async handlers on each callback, so keep state by call ID.
+    state = CALL_STATE.setdefault(
+        call.call_id,
+        {"history": [], "turn": 0},
+    )
+    history = state["history"]
+
+    say = (
+        "שלום. אפשר לשאול כל שאלה. לסיום אמור: סיום."
+        if state["turn"] == 0 and not history
+        else state.pop("next_prompt", "לאחר הצליל, דבר בבקשה.")
+    )
+
     while True:
-        # A unique val_name is required for every recording because yemot-flow
-        # returns an already received value when the same name is reused.
-        recording_name = f"recording_{turn}"
+        recording_name = f"recording_{state['turn']}"
         recording = await call.read(
             [("text", say), ("text", "לאחר הצליל, דבר בבקשה. לסיום אמור סיום.")],
             mode="record",
             val_name=recording_name,
             max_length=60,
         )
-        turn += 1
+        state["turn"] += 1
 
         try:
             audio = download_yemot_recording(recording)
@@ -110,24 +119,24 @@ async def chat(call: Call):
             print("WHISPER TRANSCRIPT:", q)
         except Exception as e:
             print("Transcription error:", repr(e))
-            say = "לא הצלחתי להבין את ההקלטה. אנא נסה שוב."
+            state["next_prompt"] = "לא הצלחתי להבין את ההקלטה. אנא נסה שוב."
             continue
 
         if not q or "סיום" in q:
-            break
+            CALL_STATE.pop(call.call_id, None)
+            call.play_message([("text", "להתראות")])
+            call.hangup()
 
         history.append({"role": "user", "content": q})
-        history = history[-12:]  # שומר רק את ההקשר האחרון
+        del history[:-12]
         try:
             a = clean(ask_ai(history))
         except Exception as e:
             print("AI error:", repr(e))
             a = "הייתה תקלה, נסה שוב"
         history.append({"role": "assistant", "content": a})
+        state["next_prompt"] = a
         say = a
-
-    call.play_message([("text", "להתראות")])
-    call.hangup()
 
 
 # רישום אותו handler לכמה וריאציות של שם השלוחה, כדי שיעבוד בכל שלוחה בימות
